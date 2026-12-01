@@ -1,0 +1,2307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#FAF9F6" id="metaThemeColor" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<link rel="icon" type="image/svg+xml" href="icon.svg" />
+<link rel="apple-touch-icon" href="icon.svg" />
+<title>Brain Dump</title>
+<script>
+  if (typeof window.NativeBridge === 'undefined' && location.hostname !== 'app.local' && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = 'manifest.webmanifest';
+    document.head.appendChild(link);
+  }
+</script>
+<style>
+  :root {
+    --bg: #FAF9F6;
+    --surface: #F1EFEA;
+    --surface-hover: #E7E4DC;
+    --border: rgba(0, 0, 0, 0.08);
+    --text: #202124;
+    --muted: #6E7175;
+    --faint: #9AA0A6;
+    --accent: #D97706;
+    --link-bg: #EEF2FF;
+    --link-text: #4F46E5;
+    --link-border: rgba(79, 70, 229, 0.2);
+    --tag-bg: #F3E8FF;
+    --tag-text: #7E22CE;
+    --check-bg: #5F6368;
+    --drawer-bg: #FFFFFF;
+    --pill-bg: #FEF9C3;
+    --pill-text: #713F12;
+  }
+
+  [data-theme="dark"] {
+    --bg: #202124;
+    --surface: #2B2C2F;
+    --surface-hover: #35363A;
+    --border: rgba(255, 255, 255, 0.09);
+    --text: #E8EAED;
+    --muted: #9AA0A6;
+    --faint: #6E7278;
+    --accent: #FBBF24;
+    --link-bg: rgba(129, 140, 248, 0.15);
+    --link-text: #A5B4FC;
+    --link-border: rgba(165, 180, 252, 0.25);
+    --tag-bg: rgba(192, 132, 252, 0.15);
+    --tag-text: #D8B4FE;
+    --check-bg: #9AA0A6;
+    --drawer-bg: #27282B;
+    --pill-bg: #3B3318;
+    --pill-text: #FDE68A;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    overscroll-behavior-y: none;
+    user-select: none;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    max-width: 680px;
+    margin: 0 auto;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    background: var(--bg);
+  }
+
+  .topbar-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .icon-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 18px;
+  }
+
+  .icon-btn:active {
+    background: var(--surface);
+  }
+
+  .today-chip {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: none;
+    margin-left: 4px;
+  }
+
+  .today-chip.visible {
+    display: inline-block;
+  }
+
+  .sheet {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 4px 16px 96px;
+  }
+
+  .day-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 2px 4px;
+  }
+
+  .note-title {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    margin: 0 0 2px 4px;
+    color: var(--text);
+  }
+
+  .topic-title-row {
+    display: none;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .note-title-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-size: 24px;
+    font-weight: 600;
+    padding: 2px 4px;
+    font-family: inherit;
+    user-select: text;
+  }
+
+  .delete-confirm-btn {
+    background: #EF4444;
+    color: #FFF;
+    border: none;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: none;
+  }
+
+  .subtitle-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--muted);
+    font-size: 16px;
+    padding: 4px 4px 8px;
+    font-family: inherit;
+    user-select: text;
+  }
+
+  .subtitle-input::placeholder,
+  .note-title-input::placeholder {
+    color: var(--faint);
+  }
+
+  .note-links-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 0 4px 12px;
+  }
+
+  .link-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: var(--link-bg);
+    color: var(--link-text);
+    border: 1px solid var(--link-border);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    line-height: 1.3;
+  }
+
+  .link-chip.tag-chip {
+    background: var(--tag-bg);
+    color: var(--tag-text);
+    border-color: transparent;
+  }
+
+  .link-chip .unlink-x {
+    margin-left: 2px;
+    opacity: 0.65;
+    font-size: 14px;
+    padding: 0 2px;
+  }
+
+  .connect-btn-chip {
+    background: transparent;
+    color: var(--faint);
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+
+  .connect-btn-chip:active {
+    background: var(--surface);
+  }
+
+  .rollover-pill {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--pill-bg);
+    color: var(--pill-text);
+    padding: 9px 12px;
+    border-radius: 10px;
+    margin: 0 0 12px;
+    font-size: 13.5px;
+  }
+
+  .rollover-pill.visible {
+    display: flex;
+  }
+
+  .rollover-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .rollover-btn {
+    background: rgba(0, 0, 0, 0.1);
+    color: inherit;
+    border: none;
+    border-radius: 7px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .item-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 2px 0;
+    border-radius: 8px;
+  }
+
+  .item-row.dragging {
+    background: var(--surface);
+    opacity: 0.94;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+    z-index: 6;
+  }
+
+  .drag-handle {
+    width: 22px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--faint);
+    cursor: grab;
+    touch-action: none;
+    flex-shrink: 0;
+    font-size: 14px;
+    letter-spacing: -2px;
+    opacity: 0.6;
+  }
+
+  .checkbox-btn {
+    width: 28px;
+    height: 32px;
+    background: transparent;
+    border: none;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .checkbox-box {
+    width: 19px;
+    height: 19px;
+    border: 2px solid var(--muted);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.12s ease;
+  }
+
+  .checked .checkbox-box {
+    background: var(--check-bg);
+    border-color: var(--check-bg);
+  }
+
+  .checkbox-box svg {
+    width: 13px;
+    height: 13px;
+    stroke: var(--bg);
+    stroke-width: 3;
+    fill: none;
+    display: none;
+  }
+
+  .checked .checkbox-box svg {
+    display: block;
+  }
+
+  .item-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .item-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1.45;
+    padding: 5px 2px;
+    min-height: 32px;
+    font-family: inherit;
+    user-select: text;
+  }
+
+  .checked .item-input {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+
+  .row-links {
+    display: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    padding: 0 2px 5px;
+  }
+
+  .row-links.has-chips {
+    display: flex;
+  }
+
+  .rolled-badge {
+    font-size: 11.5px;
+    color: var(--faint);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+  }
+
+  .row-actions {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .item-row:focus-within .row-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .quick-bracket-btn {
+    height: 30px;
+    padding: 0 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--link-text);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 1px;
+  }
+
+  .delete-btn {
+    width: 28px;
+    height: 32px;
+    background: transparent;
+    border: none;
+    color: var(--faint);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .add-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0 6px 26px;
+    color: var(--muted);
+    cursor: text;
+  }
+
+  .add-plus {
+    width: 28px;
+    text-align: center;
+    font-size: 20px;
+    color: var(--faint);
+  }
+
+  .add-label {
+    font-size: 16px;
+    color: var(--faint);
+  }
+
+  .tap-pad {
+    min-height: 72px;
+    cursor: text;
+  }
+
+  .sub-section {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    display: none;
+  }
+
+  .sub-section.visible {
+    display: block;
+  }
+
+  .section-toggle {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 13.5px;
+    font-weight: 500;
+    padding: 6px 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  .chevron {
+    display: inline-block;
+    transition: transform 0.15s ease;
+  }
+
+  .collapsed .chevron {
+    transform: rotate(-90deg);
+  }
+
+  .collapsed .section-body {
+    display: none;
+  }
+
+  .rolled-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 4px 5px 28px;
+    color: var(--faint);
+    font-size: 14.5px;
+  }
+
+  .backlinks-section {
+    margin-top: 22px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    display: none;
+  }
+
+  .backlinks-section.visible {
+    display: block;
+  }
+
+  .backlinks-header {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 0 4px 10px;
+  }
+
+  .backlink-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+
+  .backlink-source {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--link-text);
+    cursor: pointer;
+    margin-bottom: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .backlink-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 4px 0;
+    font-size: 14.5px;
+    color: var(--text);
+  }
+
+  .backlink-item.checked span {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+
+  .autocomplete-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    background: var(--drawer-bg);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12);
+    padding: 8px 12px;
+    display: none;
+    overflow-x: auto;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .autocomplete-bar.open {
+    display: flex;
+  }
+
+  .ac-pill {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 11px;
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .ac-pill.selected {
+    background: var(--link-bg);
+    color: var(--link-text);
+    border-color: var(--link-border);
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.44);
+    z-index: 30;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+  }
+
+  .backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .drawer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(310px, 85vw);
+    background: var(--drawer-bg);
+    z-index: 40;
+    transform: translateX(-100%);
+    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
+    display: flex;
+    flex-direction: column;
+    padding: 14px 12px;
+    overflow-y: auto;
+  }
+
+  .drawer.open {
+    transform: translateX(0);
+  }
+
+  .drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 6px 12px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+
+  .drawer-brand {
+    font-weight: 700;
+    font-size: 17px;
+  }
+
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 10px;
+    background: var(--surface);
+    border-radius: 10px;
+    margin-bottom: 10px;
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .toggle-pill {
+    width: 38px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--faint);
+    position: relative;
+    transition: background 0.15s ease;
+    flex-shrink: 0;
+  }
+
+  .toggle-pill.on {
+    background: var(--accent);
+  }
+
+  .toggle-knob {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #FFF;
+    transition: transform 0.15s ease;
+  }
+
+  .toggle-pill.on .toggle-knob {
+    transform: translateX(16px);
+  }
+
+  .new-topic-btn {
+    width: 100%;
+    background: var(--link-bg);
+    color: var(--link-text);
+    border: 1px solid var(--link-border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    margin-bottom: 12px;
+  }
+
+  .drawer-section-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--faint);
+    padding: 8px 8px 4px;
+  }
+
+  .drawer-item {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    text-align: left;
+    padding: 9px 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .drawer-item.active {
+    background: var(--surface);
+    font-weight: 600;
+  }
+
+  .drawer-count {
+    font-size: 12px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.48);
+    z-index: 60;
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 56px 14px 16px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .switcher-card {
+    width: 100%;
+    max-width: 480px;
+    background: var(--drawer-bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+  }
+
+  .switcher-input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    outline: none;
+    color: var(--text);
+    font-size: 16px;
+    padding: 14px 16px;
+    font-family: inherit;
+  }
+
+  .switcher-results {
+    max-height: 55vh;
+    overflow-y: auto;
+    padding: 6px;
+  }
+
+  .switcher-row {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14.5px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .switcher-row:active,
+  .switcher-row.selected {
+    background: var(--surface);
+  }
+
+  .switcher-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%) translateY(16px);
+    background: var(--text);
+    color: var(--bg);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.18s ease;
+    z-index: 80;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-group">
+      <button class="icon-btn" id="backBtn" aria-label="Back" style="display:none;">←</button>
+      <button class="icon-btn" id="menuBtn" aria-label="Drawer">☰</button>
+      <button class="today-chip" id="todayBtn">Today</button>
+    </div>
+    <div class="topbar-group">
+      <button class="icon-btn" id="prevDayBtn" aria-label="Previous Day">‹</button>
+      <button class="icon-btn" id="nextDayBtn" aria-label="Next Day">›</button>
+      <button class="icon-btn" id="searchBtn" aria-label="Quick Switcher">🔍</button>
+      <button class="icon-btn" id="shareBtn" aria-label="Share">↗</button>
+      <button class="icon-btn" id="themeBtn" aria-label="Theme">◐</button>
+    </div>
+  </header>
+
+  <main class="sheet">
+    <div class="day-kicker" id="dayKicker">Today</div>
+    <h1 class="note-title" id="dailyTitle"></h1>
+
+    <div class="topic-title-row" id="topicTitleRow">
+      <input class="note-title-input" id="topicTitleInput" placeholder="Connected note title..." />
+      <button class="delete-confirm-btn" id="deleteConfirmBtn">Confirm Delete</button>
+      <button class="icon-btn" id="deleteTopicBtn" title="Delete note" style="font-size:15px;">🗑</button>
+    </div>
+
+    <input class="subtitle-input" id="subtitleInput" placeholder="Focus / quick thought (type [[ to connect)..." />
+
+    <div class="note-links-bar" id="noteLinksBar"></div>
+
+    <div class="rollover-pill" id="rolloverPill">
+      <span id="rolloverText"></span>
+      <div class="rollover-actions">
+        <button class="rollover-btn" id="rolloverActionBtn">Undo</button>
+        <button class="rollover-btn" id="rolloverDismissBtn">✕</button>
+      </div>
+    </div>
+
+    <div class="list" id="uncheckedList"></div>
+
+    <div class="add-row" id="addRow">
+      <span class="add-plus">+</span>
+      <span class="add-label">List item</span>
+    </div>
+
+    <section class="sub-section" id="checkedSection">
+      <button class="section-toggle" id="checkedToggle">
+        <span class="chevron">▾</span>
+        <span id="checkedCountLabel">0 Checked</span>
+      </button>
+      <div class="list section-body" id="checkedList"></div>
+    </section>
+
+    <section class="sub-section" id="rolledHistorySection">
+      <button class="section-toggle" id="rolledHistoryToggle">
+        <span class="chevron">▾</span>
+        <span id="rolledHistoryLabel">0 Rolled forward</span>
+      </button>
+      <div class="section-body" id="rolledHistoryList"></div>
+    </section>
+
+    <section class="backlinks-section" id="backlinksSection">
+      <div class="backlinks-header" id="backlinksHeader">Linked Mentions</div>
+      <div id="backlinksList"></div>
+    </section>
+
+    <div class="tap-pad" id="tapPad"></div>
+  </main>
+</div>
+
+<div class="autocomplete-bar" id="autocompleteBar"></div>
+
+<div class="backdrop" id="backdrop"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-header">
+    <span class="drawer-brand">Brain Dump</span>
+    <button class="icon-btn" id="closeDrawerBtn">✕</button>
+  </div>
+
+  <div class="setting-row" id="autoRolloverRow">
+    <span>↻ Auto-rollover daily tasks</span>
+    <div class="toggle-pill on" id="autoRolloverToggle"><div class="toggle-knob"></div></div>
+  </div>
+
+  <button class="new-topic-btn" id="newTopicBtn">+ New Connected Note [[...]]</button>
+
+  <div id="topicDrawerSection"></div>
+  <div class="drawer-section-label">Daily Notes</div>
+  <div id="dailyDrawerList"></div>
+</aside>
+
+<div class="modal-backdrop" id="switcherBackdrop">
+  <div class="switcher-card">
+    <input class="switcher-input" id="switcherInput" placeholder="Jump to or create note..." />
+    <div class="switcher-results" id="switcherResults"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  const hasNative = typeof window.NativeBridge !== 'undefined';
+
+  if (!hasNative && 'serviceWorker' in navigator && location.hostname !== 'app.local' && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function haptic() {
+    if (hasNative && window.NativeBridge.haptic) window.NativeBridge.haptic();
+  }
+
+  function esc(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function toDateKey(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  function parseDateKey(key) {
+    const [y, m, d] = key.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function shiftDateKey(key, deltaDays) {
+    const d = parseDateKey(key);
+    d.setDate(d.getDate() + deltaDays);
+    return toDateKey(d);
+  }
+
+  function formatFriendlyDate(key) {
+    return parseDateKey(key).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  }
+
+  function formatShortDate(key) {
+    return parseDateKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
+
+  function relativeLabel(key) {
+    const today = toDateKey(new Date());
+    if (key === today) return 'Today · Daily Note';
+    if (key === shiftDateKey(today, -1)) return 'Yesterday · Daily Note';
+    if (key === shiftDateKey(today, 1)) return 'Tomorrow · Daily Note';
+    return 'Daily Note · ' + parseDateKey(key).getFullYear();
+  }
+
+  function uid() {
+    return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  }
+
+  function loadState() {
+    try {
+      const raw = hasNative ? window.NativeBridge.loadData() : localStorage.getItem('braindump_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        parsed.settings = Object.assign({ autoRollover: true }, parsed.settings || {});
+        parsed.dismissedRollover = parsed.dismissedRollover || {};
+        parsed.notes = parsed.notes || {};
+        Object.values(parsed.notes).forEach(n => {
+          if (n.type === 'scratch') n.type = 'topic';
+          n.links = Array.isArray(n.links) ? n.links : [];
+          n.items = Array.isArray(n.items) ? n.items : [];
+        });
+        return parsed;
+      }
+    } catch (e) {}
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return {
+      theme: prefersDark ? 'dark' : 'light',
+      activeNoteId: 'daily:' + toDateKey(new Date()),
+      settings: { autoRollover: true },
+      dismissedRollover: {},
+      notes: {}
+    };
+  }
+
+  let state = loadState();
+  let navStack = [];
+  let lastAutoRollUndo = null;
+
+  const launchToday = toDateKey(new Date());
+  state.activeNoteId = 'daily:' + launchToday;
+  state.lastSeenDay = launchToday;
+
+  let saveTimer = null;
+  function saveNow() {
+    clearTimeout(saveTimer);
+    const json = JSON.stringify(state);
+    try {
+      if (hasNative) window.NativeBridge.saveData(json);
+      else localStorage.setItem('braindump_v1', json);
+    } catch (e) {}
+  }
+  window.__flushSave = saveNow;
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 80);
+  }
+
+  function ensureNote(noteId, defaultTitle) {
+    if (!state.notes[noteId]) {
+      if (noteId.startsWith('daily:')) {
+        const dateStr = noteId.slice(6);
+        state.notes[noteId] = {
+          id: noteId,
+          type: 'daily',
+          dateStr,
+          title: '',
+          subtitle: '',
+          links: [],
+          items: [],
+          rolloverProcessed: false,
+          collapsedChecked: false,
+          collapsedRolled: true
+        };
+      } else {
+        state.notes[noteId] = {
+          id: noteId,
+          type: 'topic',
+          title: defaultTitle || '',
+          subtitle: '',
+          links: [],
+          items: [],
+          collapsedChecked: false
+        };
+      }
+    }
+    return state.notes[noteId];
+  }
+
+  function findOrCreateTopicByTitle(rawTitle) {
+    const clean = rawTitle.trim();
+    const lower = clean.toLowerCase();
+    const existing = Object.values(state.notes).find(
+      n => n.type === 'topic' && (n.title || '').trim().toLowerCase() === lower
+    );
+    if (existing) return existing;
+    const id = 'topic:' + uid();
+    const created = ensureNote(id, clean);
+    scheduleSave();
+    return created;
+  }
+
+  function navigateTo(targetNoteId, pushHistory = true) {
+    if (targetNoteId === state.activeNoteId) return;
+    if (pushHistory && state.activeNoteId) {
+      navStack.push(state.activeNoteId);
+      if (navStack.length > 25) navStack.shift();
+    }
+    closeAutocomplete();
+    resetDeleteConfirm();
+    state.activeNoteId = targetNoteId;
+    scheduleSave();
+    renderAll();
+    window.scrollTo(0, 0);
+  }
+
+  function extractReferences(text) {
+    if (!text) return [];
+    const refs = [];
+    const seen = new Set();
+
+    const wikiRe = /\[\[([^\[\]\n]+)\]\]/g;
+    let m;
+    while ((m = wikiRe.exec(text)) !== null) {
+      const label = m[1].trim();
+      if (!label) continue;
+      const key = 'wiki:' + label.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        const isDate = /^\d{4}-\d{2}-\d{2}$/.test(label);
+        refs.push({ type: isDate ? 'date' : 'wiki', label });
+      }
+    }
+
+    const tagRe = /(?:^|\s)(#[a-zA-Z0-9_-]+)/g;
+    while ((m = tagRe.exec(text)) !== null) {
+      const label = m[1].trim();
+      const key = 'tag:' + label.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        refs.push({ type: 'tag', label });
+      }
+    }
+    return refs;
+  }
+
+  function openReference(ref) {
+    if (ref.type === 'date') {
+      ensureNote('daily:' + ref.label);
+      navigateTo('daily:' + ref.label, true);
+    } else {
+      const note = findOrCreateTopicByTitle(ref.label);
+      navigateTo(note.id, true);
+    }
+  }
+
+  function collectPastUnfinished(todayKey) {
+    const pastKeys = Object.keys(state.notes)
+      .filter(k => k.startsWith('daily:') && k.slice(6) < todayKey)
+      .sort();
+
+    const found = [];
+    for (const k of pastKeys) {
+      const n = state.notes[k];
+      (n.items || []).forEach(item => {
+        if (!item.checked && !item.rolledTo && item.text.trim() !== '') {
+          found.push({ sourceNote: n, item });
+        }
+      });
+    }
+    return found;
+  }
+
+  function performRolloverIntoToday(todayKey, entries, isAutomatic) {
+    if (!entries.length) return;
+    const todayNote = ensureNote('daily:' + todayKey);
+    const createdIds = [];
+    const touchedOriginals = [];
+
+    const rolledClones = entries.map(({ sourceNote, item }) => {
+      const newId = uid();
+      createdIds.push(newId);
+      touchedOriginals.push(item);
+      item.rolledTo = todayKey;
+      return {
+        id: newId,
+        text: item.text,
+        checked: false,
+        rolledFrom: item.rolledFrom || sourceNote.dateStr
+      };
+    });
+
+    todayNote.items = rolledClones.concat(todayNote.items);
+    todayNote.rolloverProcessed = true;
+
+    lastAutoRollUndo = {
+      todayKey,
+      createdIds,
+      touchedOriginals,
+      count: rolledClones.length,
+      isAutomatic
+    };
+    scheduleSave();
+  }
+
+  function undoLastRollover() {
+    if (!lastAutoRollUndo) return;
+    const { todayKey, createdIds, touchedOriginals } = lastAutoRollUndo;
+    const todayNote = ensureNote('daily:' + todayKey);
+    const idSet = new Set(createdIds);
+    todayNote.items = todayNote.items.filter(i => !idSet.has(i.id));
+    touchedOriginals.forEach(orig => { delete orig.rolledTo; });
+    state.dismissedRollover[todayKey] = true;
+    lastAutoRollUndo = null;
+    haptic();
+    scheduleSave();
+    renderAll();
+  }
+
+  function checkNewDayAndAutoRollover() {
+    const todayKey = toDateKey(new Date());
+    if (state.lastSeenDay !== todayKey) {
+      state.lastSeenDay = todayKey;
+      state.activeNoteId = 'daily:' + todayKey;
+      navStack = [];
+    }
+    const todayNote = ensureNote('daily:' + todayKey);
+    if (state.settings.autoRollover && !todayNote.rolloverProcessed && !state.dismissedRollover[todayKey]) {
+      const pending = collectPastUnfinished(todayKey);
+      if (pending.length > 0) {
+        performRolloverIntoToday(todayKey, pending, true);
+      } else {
+        todayNote.rolloverProcessed = true;
+        scheduleSave();
+      }
+    }
+  }
+
+  checkNewDayAndAutoRollover();
+  window.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      saveNow();
+    } else if (document.visibilityState === 'visible') {
+      const prevDay = state.lastSeenDay;
+      checkNewDayAndAutoRollover();
+      if (state.lastSeenDay !== prevDay) renderAll();
+    }
+  });
+
+  const backBtn = document.getElementById('backBtn');
+  const todayBtn = document.getElementById('todayBtn');
+  const prevDayBtn = document.getElementById('prevDayBtn');
+  const nextDayBtn = document.getElementById('nextDayBtn');
+  const dayKicker = document.getElementById('dayKicker');
+  const dailyTitle = document.getElementById('dailyTitle');
+  const topicTitleRow = document.getElementById('topicTitleRow');
+  const topicTitleInput = document.getElementById('topicTitleInput');
+  const deleteConfirmBtn = document.getElementById('deleteConfirmBtn');
+  const subtitleInput = document.getElementById('subtitleInput');
+  const noteLinksBar = document.getElementById('noteLinksBar');
+  const rolloverPill = document.getElementById('rolloverPill');
+  const rolloverText = document.getElementById('rolloverText');
+  const rolloverActionBtn = document.getElementById('rolloverActionBtn');
+  const rolloverDismissBtn = document.getElementById('rolloverDismissBtn');
+  const uncheckedList = document.getElementById('uncheckedList');
+  const checkedSection = document.getElementById('checkedSection');
+  const checkedCountLabel = document.getElementById('checkedCountLabel');
+  const checkedList = document.getElementById('checkedList');
+  const rolledHistorySection = document.getElementById('rolledHistorySection');
+  const rolledHistoryLabel = document.getElementById('rolledHistoryLabel');
+  const rolledHistoryList = document.getElementById('rolledHistoryList');
+  const backlinksSection = document.getElementById('backlinksSection');
+  const backlinksHeader = document.getElementById('backlinksHeader');
+  const backlinksList = document.getElementById('backlinksList');
+  const autocompleteBar = document.getElementById('autocompleteBar');
+  const drawer = document.getElementById('drawer');
+  const backdrop = document.getElementById('backdrop');
+  const autoRolloverToggle = document.getElementById('autoRolloverToggle');
+  const switcherBackdrop = document.getElementById('switcherBackdrop');
+  const switcherInput = document.getElementById('switcherInput');
+  const switcherResults = document.getElementById('switcherResults');
+
+  function applyTheme() {
+    const isDark = state.theme === 'dark';
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+    const metaTheme = document.getElementById('metaThemeColor');
+    if (metaTheme) metaTheme.setAttribute('content', isDark ? '#202124' : '#FAF9F6');
+    if (hasNative && window.NativeBridge.setTheme) {
+      window.NativeBridge.setTheme(isDark);
+    }
+  }
+
+  function autoResize(ta) {
+    ta.style.height = 'auto';
+    ta.style.height = ta.scrollHeight + 'px';
+  }
+
+  let acState = { open: false, inputEl: null, startIdx: 0, options: [], selectedIndex: 0, onCommit: null };
+
+  function buildAutocompleteOptions(query) {
+    const q = query.trim().toLowerCase();
+    const todayKey = toDateKey(new Date());
+    const tomorrowKey = shiftDateKey(todayKey, 1);
+    const opts = [];
+
+    if (!q || 'tomorrow'.startsWith(q) || tomorrowKey.includes(q)) {
+      opts.push({ label: `📅 Tomorrow (${formatShortDate(tomorrowKey)})`, insert: tomorrowKey });
+    }
+    if (q && 'today'.startsWith(q)) {
+      opts.push({ label: `📅 Today (${formatShortDate(todayKey)})`, insert: todayKey });
+    }
+
+    const topics = Object.values(state.notes)
+      .filter(n => n.type === 'topic' && n.title && n.id !== state.activeNoteId)
+      .filter(n => !q || n.title.toLowerCase().includes(q));
+
+    topics.slice(0, 8).forEach(t => {
+      opts.push({ label: (t.title.startsWith('#') ? '' : '↗ ') + t.title, insert: t.title });
+    });
+
+    if (q) {
+      Object.values(state.notes)
+        .filter(n => n.type === 'daily' && n.id !== state.activeNoteId)
+        .filter(n => n.dateStr.includes(q) || formatFriendlyDate(n.dateStr).toLowerCase().includes(q))
+        .slice(0, 4)
+        .forEach(d => {
+          opts.push({ label: `📅 ${formatFriendlyDate(d.dateStr)}`, insert: d.dateStr });
+        });
+    }
+
+    const exactExists = topics.some(t => t.title.trim().toLowerCase() === q);
+    if (query.trim() && !exactExists) {
+      opts.unshift({ label: `+ Create "[[${query.trim()}]]"`, insert: query.trim(), isCreate: true });
+    }
+
+    return opts;
+  }
+
+  function checkAndShowAutocomplete(inputEl, onCommitText) {
+    const pos = inputEl.selectionStart ?? 0;
+    const before = inputEl.value.slice(0, pos);
+    const match = before.match(/\[\[([^\[\]\n]*)$/);
+    if (!match) {
+      closeAutocomplete();
+      return;
+    }
+    const query = match[1];
+    const options = buildAutocompleteOptions(query);
+    if (!options.length) {
+      closeAutocomplete();
+      return;
+    }
+    acState = {
+      open: true,
+      inputEl,
+      startIdx: pos - match[0].length,
+      options,
+      selectedIndex: 0,
+      onCommit: onCommitText
+    };
+    renderAutocompleteBar();
+  }
+
+  function renderAutocompleteBar() {
+    if (!acState.open) {
+      autocompleteBar.classList.remove('open');
+      return;
+    }
+    autocompleteBar.innerHTML = '';
+    acState.options.forEach((opt, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ac-pill' + (idx === acState.selectedIndex ? ' selected' : '');
+      btn.textContent = opt.label;
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        acceptAutocomplete(idx);
+      });
+      autocompleteBar.appendChild(btn);
+    });
+    autocompleteBar.classList.add('open');
+  }
+
+  function acceptAutocomplete(idx) {
+    const opt = acState.options[idx];
+    if (!opt || !acState.inputEl) return;
+    const el = acState.inputEl;
+    const pos = el.selectionStart ?? el.value.length;
+    const after = el.value.slice(pos);
+    const replacement = `[[${opt.insert}]]` + (after.startsWith(']]') ? '' : ' ');
+    const cleanAfter = after.startsWith(']]') ? after.slice(2) : after;
+
+    el.value = el.value.slice(0, acState.startIdx) + replacement + cleanAfter;
+    const nextCursor = acState.startIdx + replacement.length;
+    el.focus();
+    el.setSelectionRange(nextCursor, nextCursor);
+
+    if (opt.isCreate && !/^\d{4}-\d{2}-\d{2}$/.test(opt.insert)) {
+      findOrCreateTopicByTitle(opt.insert);
+    }
+    if (acState.onCommit) acState.onCommit(el.value);
+    closeAutocomplete();
+    haptic();
+  }
+
+  function closeAutocomplete() {
+    acState.open = false;
+    autocompleteBar.classList.remove('open');
+  }
+
+  function updateRowChips(chipsEl, item) {
+    chipsEl.innerHTML = '';
+    const refs = extractReferences(item.text);
+
+    if (item.rolledFrom) {
+      const badge = document.createElement('span');
+      badge.className = 'rolled-badge';
+      badge.textContent = `↻ from ${formatShortDate(item.rolledFrom)}`;
+      badge.addEventListener('click', () => {
+        ensureNote('daily:' + item.rolledFrom);
+        navigateTo('daily:' + item.rolledFrom, true);
+      });
+      chipsEl.appendChild(badge);
+    }
+
+    refs.forEach(ref => {
+      const chip = document.createElement('span');
+      chip.className = 'link-chip' + (ref.type === 'tag' ? ' tag-chip' : '');
+      if (ref.type === 'date') {
+        chip.textContent = '📅 ' + formatShortDate(ref.label);
+      } else if (ref.type === 'tag') {
+        chip.textContent = ref.label;
+      } else {
+        chip.textContent = '↗ ' + ref.label;
+      }
+      chip.addEventListener('click', () => openReference(ref));
+      chipsEl.appendChild(chip);
+    });
+
+    chipsEl.classList.toggle('has-chips', chipsEl.children.length > 0);
+  }
+
+  function createRowEl(note, item) {
+    const row = document.createElement('div');
+    row.className = 'item-row' + (item.checked ? ' checked' : '');
+    row.dataset.id = item.id;
+
+    if (!item.checked) {
+      const handle = document.createElement('div');
+      handle.className = 'drag-handle';
+      handle.textContent = '⋮⋮';
+      setupPointerDrag(handle, row, note);
+      row.appendChild(handle);
+    } else {
+      const spacer = document.createElement('div');
+      spacer.style.width = '22px';
+      spacer.style.flexShrink = '0';
+      row.appendChild(spacer);
+    }
+
+    const checkBtn = document.createElement('button');
+    checkBtn.className = 'checkbox-btn';
+    checkBtn.type = 'button';
+    checkBtn.innerHTML = '<span class="checkbox-box"><svg viewBox="0 0 24 24"><polyline points="4 12 10 18 20 6"></polyline></svg></span>';
+    checkBtn.addEventListener('click', () => {
+      item.checked = !item.checked;
+      haptic();
+      scheduleSave();
+      renderLists();
+      renderBacklinks();
+    });
+
+    const body = document.createElement('div');
+    body.className = 'item-body';
+
+    const ta = document.createElement('textarea');
+    ta.className = 'item-input';
+    ta.rows = 1;
+    ta.value = item.text;
+    ta.setAttribute('enterkeyhint', 'next');
+
+    const chipsEl = document.createElement('div');
+    chipsEl.className = 'row-links';
+    updateRowChips(chipsEl, item);
+
+    const commitText = (val) => {
+      item.text = val;
+      autoResize(ta);
+      updateRowChips(chipsEl, item);
+      scheduleSave();
+    };
+
+    ta.addEventListener('input', () => {
+      if (ta.value.indexOf('\n') !== -1) {
+        closeAutocomplete();
+        const lines = ta.value.split(/\r?\n/);
+        item.text = lines[0];
+        ta.value = lines[0];
+        autoResize(ta);
+
+        let idx = note.items.findIndex(x => x.id === item.id);
+        let lastCreatedId = item.id;
+        for (let i = 1; i < lines.length; i++) {
+          const newItem = { id: uid(), text: lines[i], checked: item.checked };
+          note.items.splice(idx + i, 0, newItem);
+          lastCreatedId = newItem.id;
+        }
+        scheduleSave();
+        renderLists(lastCreatedId, 0);
+        return;
+      }
+      commitText(ta.value);
+      checkAndShowAutocomplete(ta, commitText);
+    });
+
+    ta.addEventListener('blur', () => {
+      setTimeout(closeAutocomplete, 120);
+    });
+
+    ta.addEventListener('keydown', (e) => {
+      if (acState.open) {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          acState.selectedIndex = (acState.selectedIndex + 1) % acState.options.length;
+          renderAutocompleteBar();
+          return;
+        }
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          acState.selectedIndex = (acState.selectedIndex - 1 + acState.options.length) % acState.options.length;
+          renderAutocompleteBar();
+          return;
+        }
+        if (e.key === 'Tab' || e.key === 'Enter') {
+          e.preventDefault();
+          acceptAutocomplete(acState.selectedIndex);
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeAutocomplete();
+          return;
+        }
+      }
+
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        const pos = ta.selectionStart ?? ta.value.length;
+        const before = ta.value.slice(0, pos);
+        const after = ta.value.slice(pos);
+        item.text = before;
+        const idx = note.items.findIndex(x => x.id === item.id);
+        const newItem = { id: uid(), text: after, checked: false };
+        note.items.splice(idx + 1, 0, newItem);
+        scheduleSave();
+        renderLists(newItem.id, 0);
+      } else if ((e.key === 'Backspace' || e.keyCode === 8) && ta.selectionStart === 0 && ta.selectionEnd === 0) {
+        const activeItems = note.items.filter(x => !x.checked && !x.rolledTo);
+        const uIdx = activeItems.findIndex(x => x.id === item.id);
+        if (item.text === '') {
+          e.preventDefault();
+          note.items = note.items.filter(x => x.id !== item.id);
+          scheduleSave();
+          if (uIdx > 0) {
+            const prev = activeItems[uIdx - 1];
+            renderLists(prev.id, prev.text.length);
+          } else {
+            renderLists();
+          }
+        } else if (uIdx > 0) {
+          e.preventDefault();
+          const prev = activeItems[uIdx - 1];
+          const cursorTarget = prev.text.length;
+          prev.text += item.text;
+          note.items = note.items.filter(x => x.id !== item.id);
+          scheduleSave();
+          renderLists(prev.id, cursorTarget);
+        }
+      }
+    });
+
+    body.appendChild(ta);
+    body.appendChild(chipsEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'row-actions';
+
+    const bracketBtn = document.createElement('button');
+    bracketBtn.className = 'quick-bracket-btn';
+    bracketBtn.type = 'button';
+    bracketBtn.textContent = '[[]]';
+    bracketBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const pos = ta.selectionStart ?? ta.value.length;
+      const before = ta.value.slice(0, pos);
+      const after = ta.value.slice(pos);
+      const needsSpace = before.length > 0 && !/\s$/.test(before);
+      const insert = (needsSpace ? ' ' : '') + '[[';
+      ta.value = before + insert + after;
+      const newPos = pos + insert.length;
+      ta.focus();
+      ta.setSelectionRange(newPos, newPos);
+      commitText(ta.value);
+      checkAndShowAutocomplete(ta, commitText);
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'delete-btn';
+    delBtn.type = 'button';
+    delBtn.textContent = '×';
+    delBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+    delBtn.addEventListener('click', () => {
+      note.items = note.items.filter(x => x.id !== item.id);
+      scheduleSave();
+      renderLists();
+      renderBacklinks();
+    });
+
+    actions.appendChild(bracketBtn);
+    actions.appendChild(delBtn);
+
+    row.appendChild(checkBtn);
+    row.appendChild(body);
+    row.appendChild(actions);
+    return row;
+  }
+
+  function setupPointerDrag(handle, row, note) {
+    handle.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      row.classList.add('dragging');
+      haptic();
+
+      const onMove = (ev) => {
+        const siblings = Array.from(uncheckedList.querySelectorAll('.item-row'));
+        for (const sib of siblings) {
+          if (sib === row) continue;
+          const rect = sib.getBoundingClientRect();
+          const mid = rect.top + rect.height / 2;
+          if (ev.clientY < mid && row.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_PRECEDING) {
+            uncheckedList.insertBefore(row, sib);
+            break;
+          } else if (ev.clientY > mid && row.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING) {
+            uncheckedList.insertBefore(row, sib.nextSibling);
+            break;
+          }
+        }
+      };
+
+      const onUp = () => {
+        row.classList.remove('dragging');
+        handle.removeEventListener('pointermove', onMove);
+        handle.removeEventListener('pointerup', onUp);
+        handle.removeEventListener('pointercancel', onUp);
+
+        const orderedIds = Array.from(uncheckedList.querySelectorAll('.item-row')).map(el => el.dataset.id);
+        const activeMap = new Map(note.items.filter(i => !i.checked && !i.rolledTo).map(i => [i.id, i]));
+        const rest = note.items.filter(i => i.checked || i.rolledTo);
+        note.items = orderedIds.map(id => activeMap.get(id)).filter(Boolean).concat(rest);
+        scheduleSave();
+      };
+
+      handle.addEventListener('pointermove', onMove);
+      handle.addEventListener('pointerup', onUp);
+      handle.addEventListener('pointercancel', onUp);
+    });
+  }
+
+  function renderNoteConnectionsBar(note) {
+    noteLinksBar.innerHTML = '';
+    note.links = (note.links || []).filter(id => state.notes[id]);
+
+    note.links.forEach(targetId => {
+      const target = state.notes[targetId];
+      if (!target) return;
+      const chip = document.createElement('span');
+      chip.className = 'link-chip';
+      const label = target.type === 'daily' ? '📅 ' + formatShortDate(target.dateStr) : '↗ ' + (target.title || 'Untitled');
+      chip.innerHTML = `<span>${esc(label)}</span><span class="unlink-x" title="Unlink">×</span>`;
+      chip.querySelector('span').addEventListener('click', () => navigateTo(target.id, true));
+      chip.querySelector('.unlink-x').addEventListener('click', (e) => {
+        e.stopPropagation();
+        note.links = note.links.filter(id => id !== targetId);
+        scheduleSave();
+        renderNoteConnectionsBar(note);
+      });
+      noteLinksBar.appendChild(chip);
+    });
+
+    extractReferences(note.subtitle).forEach(ref => {
+      const chip = document.createElement('span');
+      chip.className = 'link-chip' + (ref.type === 'tag' ? ' tag-chip' : '');
+      chip.textContent = ref.type === 'date' ? '📅 ' + formatShortDate(ref.label) : (ref.type === 'tag' ? ref.label : '↗ ' + ref.label);
+      chip.addEventListener('click', () => openReference(ref));
+      noteLinksBar.appendChild(chip);
+    });
+
+    const addLinkBtn = document.createElement('button');
+    addLinkBtn.type = 'button';
+    addLinkBtn.className = 'connect-btn-chip';
+    addLinkBtn.textContent = '+ Connect note';
+    addLinkBtn.addEventListener('click', () => openSwitcher('connect'));
+    noteLinksBar.appendChild(addLinkBtn);
+  }
+
+  function renderBacklinks() {
+    const current = ensureNote(state.activeNoteId);
+    backlinksList.innerHTML = '';
+
+    const matchKeys = new Set();
+    if (current.type === 'daily') {
+      matchKeys.add('date:' + current.dateStr.toLowerCase());
+    } else if (current.title && current.title.trim()) {
+      const lower = current.title.trim().toLowerCase();
+      matchKeys.add('wiki:' + lower);
+      if (lower.startsWith('#')) matchKeys.add('tag:' + lower);
+    }
+
+    const groups = [];
+
+    Object.values(state.notes).forEach(other => {
+      if (other.id === current.id) return;
+
+      const linkedInHeader = (other.links || []).includes(current.id) ||
+        extractReferences(other.subtitle).some(r => matchKeys.has(r.type + ':' + r.label.toLowerCase()));
+
+      const matchingItems = (other.items || []).filter(item => {
+        if (item.rolledTo) return false;
+        return extractReferences(item.text).some(r => matchKeys.has(r.type + ':' + r.label.toLowerCase()));
+      });
+
+      if (linkedInHeader || matchingItems.length > 0) {
+        groups.push({ other, linkedInHeader, matchingItems });
+      }
+    });
+
+    groups.sort((a, b) => {
+      if (a.other.type === 'daily' && b.other.type === 'daily') return b.other.dateStr.localeCompare(a.other.dateStr);
+      if (a.other.type === 'daily') return -1;
+      if (b.other.type === 'daily') return 1;
+      return (a.other.title || '').localeCompare(b.other.title || '');
+    });
+
+    if (groups.length === 0) {
+      backlinksSection.classList.remove('visible');
+      return;
+    }
+
+    backlinksSection.classList.add('visible');
+    backlinksHeader.textContent = `Linked Mentions (${groups.length})`;
+
+    groups.forEach(({ other, linkedInHeader, matchingItems }) => {
+      const card = document.createElement('div');
+      card.className = 'backlink-card';
+
+      const src = document.createElement('div');
+      src.className = 'backlink-source';
+      src.textContent = other.type === 'daily'
+        ? '📅 ' + formatFriendlyDate(other.dateStr)
+        : '↗ ' + (other.title || 'Untitled');
+      src.addEventListener('click', () => navigateTo(other.id, true));
+      card.appendChild(src);
+
+      if (linkedInHeader && matchingItems.length === 0) {
+        const meta = document.createElement('div');
+        meta.style.fontSize = '13px';
+        meta.style.color = 'var(--muted)';
+        meta.textContent = other.subtitle ? other.subtitle : 'Connected to this note';
+        card.appendChild(meta);
+      }
+
+      matchingItems.forEach(item => {
+        const line = document.createElement('div');
+        line.className = 'backlink-item' + (item.checked ? ' checked' : '');
+
+        const cb = document.createElement('button');
+        cb.type = 'button';
+        cb.className = 'checkbox-btn';
+        cb.style.height = '22px';
+        cb.innerHTML = '<span class="checkbox-box"><svg viewBox="0 0 24 24"><polyline points="4 12 10 18 20 6"></polyline></svg></span>';
+        cb.addEventListener('click', () => {
+          item.checked = !item.checked;
+          haptic();
+          scheduleSave();
+          renderBacklinks();
+        });
+
+        const txt = document.createElement('span');
+        txt.textContent = item.text;
+        line.appendChild(cb);
+        line.appendChild(txt);
+        card.appendChild(line);
+      });
+
+      backlinksList.appendChild(card);
+    });
+  }
+
+  function renderRolloverBanner(note) {
+    const todayKey = toDateKey(new Date());
+    if (note.type !== 'daily' || note.dateStr !== todayKey) {
+      rolloverPill.classList.remove('visible');
+      return;
+    }
+
+    if (lastAutoRollUndo && lastAutoRollUndo.todayKey === todayKey) {
+      rolloverText.textContent = `↻ Auto-rolled ${lastAutoRollUndo.count} unfinished item${lastAutoRollUndo.count > 1 ? 's' : ''} into Today`;
+      rolloverActionBtn.textContent = 'Undo';
+      rolloverActionBtn.onclick = undoLastRollover;
+      rolloverDismissBtn.onclick = () => {
+        lastAutoRollUndo = null;
+        rolloverPill.classList.remove('visible');
+      };
+      rolloverPill.classList.add('visible');
+      return;
+    }
+
+    if (!state.dismissedRollover[todayKey]) {
+      const pending = collectPastUnfinished(todayKey);
+      if (pending.length > 0) {
+        rolloverText.textContent = `${pending.length} unfinished item${pending.length > 1 ? 's' : ''} from previous days`;
+        rolloverActionBtn.textContent = 'Roll over';
+        rolloverActionBtn.onclick = () => {
+          performRolloverIntoToday(todayKey, pending, false);
+          haptic();
+          renderAll();
+        };
+        rolloverDismissBtn.onclick = () => {
+          state.dismissedRollover[todayKey] = true;
+          scheduleSave();
+          rolloverPill.classList.remove('visible');
+        };
+        rolloverPill.classList.add('visible');
+        return;
+      }
+    }
+
+    rolloverPill.classList.remove('visible');
+  }
+
+  function renderLists(focusId, cursorOffset) {
+    const note = ensureNote(state.activeNoteId);
+    uncheckedList.innerHTML = '';
+    checkedList.innerHTML = '';
+    rolledHistoryList.innerHTML = '';
+
+    const unchecked = note.items.filter(i => !i.checked && !i.rolledTo);
+    const checked = note.items.filter(i => i.checked && !i.rolledTo);
+    const rolled = note.items.filter(i => !!i.rolledTo);
+
+    unchecked.forEach(item => uncheckedList.appendChild(createRowEl(note, item)));
+    checked.forEach(item => checkedList.appendChild(createRowEl(note, item)));
+
+    if (checked.length > 0) {
+      checkedSection.classList.add('visible');
+      checkedSection.classList.toggle('collapsed', !!note.collapsedChecked);
+      checkedCountLabel.textContent = `${checked.length} Checked`;
+    } else {
+      checkedSection.classList.remove('visible');
+    }
+
+    if (rolled.length > 0) {
+      rolledHistorySection.classList.add('visible');
+      rolledHistorySection.classList.toggle('collapsed', note.collapsedRolled !== false);
+      rolledHistoryLabel.textContent = `${rolled.length} Rolled forward`;
+      rolled.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'rolled-row';
+        div.innerHTML = `<span>→ ${esc(item.text)}</span><span class="rolled-badge">${esc(formatShortDate(item.rolledTo))}</span>`;
+        div.querySelector('.rolled-badge').addEventListener('click', () => {
+          ensureNote('daily:' + item.rolledTo);
+          navigateTo('daily:' + item.rolledTo, true);
+        });
+        rolledHistoryList.appendChild(div);
+      });
+    } else {
+      rolledHistorySection.classList.remove('visible');
+    }
+
+    document.querySelectorAll('.item-input').forEach(autoResize);
+    renderRolloverBanner(note);
+
+    if (focusId) {
+      const targetTa = document.querySelector(`.item-row[data-id="${focusId}"] textarea`);
+      if (targetTa) {
+        targetTa.focus();
+        const pos = typeof cursorOffset === 'number' ? cursorOffset : targetTa.value.length;
+        targetTa.setSelectionRange(pos, pos);
+      }
+    }
+  }
+
+  function renderAll(focusFirstIfEmpty) {
+    applyTheme();
+    const note = ensureNote(state.activeNoteId);
+    const todayId = 'daily:' + toDateKey(new Date());
+
+    backBtn.style.display = navStack.length > 0 ? 'inline-flex' : 'none';
+    autoRolloverToggle.classList.toggle('on', !!state.settings.autoRollover);
+
+    if (note.type === 'daily') {
+      dayKicker.textContent = relativeLabel(note.dateStr);
+      dailyTitle.style.display = 'block';
+      dailyTitle.textContent = formatFriendlyDate(note.dateStr);
+      topicTitleRow.style.display = 'none';
+      prevDayBtn.style.display = 'inline-flex';
+      nextDayBtn.style.display = 'inline-flex';
+      todayBtn.classList.toggle('visible', note.id !== todayId);
+    } else {
+      dayKicker.textContent = 'Connected Note';
+      dailyTitle.style.display = 'none';
+      topicTitleRow.style.display = 'flex';
+      topicTitleInput.value = note.title || '';
+      prevDayBtn.style.display = 'none';
+      nextDayBtn.style.display = 'none';
+      todayBtn.classList.add('visible');
+    }
+
+    subtitleInput.value = note.subtitle || '';
+    renderNoteConnectionsBar(note);
+    renderLists();
+    renderBacklinks();
+
+    if (focusFirstIfEmpty && note.items.length === 0) {
+      appendAndFocusNewItem();
+    }
+  }
+
+  function appendAndFocusNewItem() {
+    const note = ensureNote(state.activeNoteId);
+    const active = note.items.filter(i => !i.checked && !i.rolledTo);
+    if (active.length > 0 && active[active.length - 1].text === '') {
+      renderLists(active[active.length - 1].id, 0);
+      return;
+    }
+    const newItem = { id: uid(), text: '', checked: false };
+    const firstNonActive = note.items.findIndex(i => i.checked || i.rolledTo);
+    if (firstNonActive === -1) note.items.push(newItem);
+    else note.items.splice(firstNonActive, 0, newItem);
+    scheduleSave();
+    renderLists(newItem.id, 0);
+  }
+
+  let deleteConfirmTimer = null;
+  function resetDeleteConfirm() {
+    deleteConfirmBtn.style.display = 'none';
+    clearTimeout(deleteConfirmTimer);
+  }
+
+  document.getElementById('deleteTopicBtn').addEventListener('click', () => {
+    const note = ensureNote(state.activeNoteId);
+    if (note.type !== 'topic') return;
+    deleteConfirmBtn.style.display = 'inline-block';
+    clearTimeout(deleteConfirmTimer);
+    deleteConfirmTimer = setTimeout(resetDeleteConfirm, 3500);
+  });
+
+  deleteConfirmBtn.addEventListener('click', () => {
+    const note = ensureNote(state.activeNoteId);
+    if (note.type !== 'topic') return;
+    resetDeleteConfirm();
+    delete state.notes[note.id];
+    haptic();
+    state.activeNoteId = navStack.pop() || ('daily:' + toDateKey(new Date()));
+    scheduleSave();
+    renderAll();
+    showToast('Deleted note');
+  });
+
+  document.getElementById('addRow').addEventListener('click', appendAndFocusNewItem);
+  document.getElementById('tapPad').addEventListener('click', appendAndFocusNewItem);
+
+  backBtn.addEventListener('click', () => {
+    if (navStack.length > 0) {
+      state.activeNoteId = navStack.pop();
+      scheduleSave();
+      renderAll();
+    }
+  });
+
+  subtitleInput.addEventListener('input', () => {
+    const note = ensureNote(state.activeNoteId);
+    const commitSub = (val) => {
+      note.subtitle = val;
+      renderNoteConnectionsBar(note);
+      scheduleSave();
+    };
+    commitSub(subtitleInput.value);
+    checkAndShowAutocomplete(subtitleInput, commitSub);
+  });
+
+  subtitleInput.addEventListener('blur', () => setTimeout(closeAutocomplete, 120));
+
+  subtitleInput.addEventListener('keydown', (e) => {
+    if (acState.open && (e.key === 'Enter' || e.key === 'Tab')) {
+      e.preventDefault();
+      acceptAutocomplete(acState.selectedIndex);
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      appendAndFocusNewItem();
+    }
+  });
+
+  topicTitleInput.addEventListener('input', () => {
+    ensureNote(state.activeNoteId).title = topicTitleInput.value;
+    scheduleSave();
+    renderBacklinks();
+  });
+
+  document.getElementById('checkedToggle').addEventListener('click', () => {
+    const note = ensureNote(state.activeNoteId);
+    note.collapsedChecked = !note.collapsedChecked;
+    scheduleSave();
+    renderLists();
+  });
+
+  document.getElementById('rolledHistoryToggle').addEventListener('click', () => {
+    const note = ensureNote(state.activeNoteId);
+    note.collapsedRolled = note.collapsedRolled === false ? true : false;
+    scheduleSave();
+    renderLists();
+  });
+
+  prevDayBtn.addEventListener('click', () => {
+    const note = ensureNote(state.activeNoteId);
+    if (note.type === 'daily') {
+      navigateTo('daily:' + shiftDateKey(note.dateStr, -1), false);
+    }
+  });
+
+  nextDayBtn.addEventListener('click', () => {
+    const note = ensureNote(state.activeNoteId);
+    if (note.type === 'daily') {
+      navigateTo('daily:' + shiftDateKey(note.dateStr, 1), false);
+    }
+  });
+
+  todayBtn.addEventListener('click', () => {
+    navStack = [];
+    navigateTo('daily:' + toDateKey(new Date()), false);
+  });
+
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    scheduleSave();
+    applyTheme();
+  });
+
+  document.getElementById('shareBtn').addEventListener('click', () => {
+    const note = ensureNote(state.activeNoteId);
+    const header = note.type === 'daily' ? formatFriendlyDate(note.dateStr) : (note.title || 'Note');
+    const lines = [header];
+    if (note.subtitle) lines.push(note.subtitle);
+    lines.push('');
+    note.items.filter(i => !i.checked && !i.rolledTo && i.text.trim()).forEach(i => lines.push('- [ ] ' + i.text));
+    note.items.filter(i => i.checked && !i.rolledTo && i.text.trim()).forEach(i => lines.push('- [x] ' + i.text));
+    const text = lines.join('\n');
+
+    if (hasNative && window.NativeBridge.shareText) {
+      window.NativeBridge.shareText(header, text);
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+      showToast('Copied Markdown checklist');
+    }
+  });
+
+  function openDrawer() {
+    renderDrawer();
+    drawer.classList.add('open');
+    backdrop.classList.add('open');
+  }
+
+  function closeDrawer() {
+    drawer.classList.remove('open');
+    backdrop.classList.remove('open');
+  }
+
+  document.getElementById('autoRolloverRow').addEventListener('click', () => {
+    state.settings.autoRollover = !state.settings.autoRollover;
+    autoRolloverToggle.classList.toggle('on', state.settings.autoRollover);
+    if (state.settings.autoRollover) {
+      const todayKey = toDateKey(new Date());
+      delete state.dismissedRollover[todayKey];
+      checkNewDayAndAutoRollover();
+    }
+    haptic();
+    scheduleSave();
+    renderAll();
+  });
+
+  function renderDrawer() {
+    const topicSection = document.getElementById('topicDrawerSection');
+    const dailyList = document.getElementById('dailyDrawerList');
+    topicSection.innerHTML = '';
+    dailyList.innerHTML = '';
+
+    const todayKey = toDateKey(new Date());
+    ensureNote('daily:' + todayKey);
+
+    const topicNotes = Object.values(state.notes)
+      .filter(n => n.type === 'topic')
+      .sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+
+    if (topicNotes.length > 0) {
+      const lbl = document.createElement('div');
+      lbl.className = 'drawer-section-label';
+      lbl.textContent = 'Connected Notes';
+      topicSection.appendChild(lbl);
+
+      topicNotes.forEach(n => {
+        const btn = document.createElement('button');
+        btn.className = 'drawer-item' + (state.activeNoteId === n.id ? ' active' : '');
+        const openCount = n.items.filter(i => !i.checked && !i.rolledTo && i.text.trim()).length;
+        const prefix = (n.title || '').startsWith('#') ? '' : '↗ ';
+        btn.innerHTML = `<span>${esc(prefix + (n.title || 'Untitled note'))}</span><span class="drawer-count">${openCount || ''}</span>`;
+        btn.addEventListener('click', () => {
+          closeDrawer();
+          navigateTo(n.id, true);
+        });
+        topicSection.appendChild(btn);
+      });
+    }
+
+    const dailyNotes = Object.values(state.notes)
+      .filter(n => n.type === 'daily' && (n.dateStr === todayKey || n.items.some(i => i.text.trim()) || n.subtitle || (n.links && n.links.length)))
+      .sort((a, b) => b.dateStr.localeCompare(a.dateStr));
+
+    dailyNotes.forEach(n => {
+      const btn = document.createElement('button');
+      btn.className = 'drawer-item' + (state.activeNoteId === n.id ? ' active' : '');
+      const openCount = n.items.filter(i => !i.checked && !i.rolledTo && i.text.trim()).length;
+      const label = n.dateStr === todayKey ? `Today · ${formatShortDate(n.dateStr)}` : formatFriendlyDate(n.dateStr);
+      btn.innerHTML = `<span>${esc(label)}</span><span class="drawer-count">${openCount || ''}</span>`;
+      btn.addEventListener('click', () => {
+        closeDrawer();
+        navigateTo(n.id, true);
+      });
+      dailyList.appendChild(btn);
+    });
+  }
+
+  document.getElementById('menuBtn').addEventListener('click', openDrawer);
+  document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
+  backdrop.addEventListener('click', closeDrawer);
+
+  document.getElementById('newTopicBtn').addEventListener('click', () => {
+    const id = 'topic:' + uid();
+    ensureNote(id, '');
+    closeDrawer();
+    navigateTo(id, true);
+    topicTitleInput.focus();
+  });
+
+  let switcherMode = 'navigate';
+  let switcherOpts = [];
+  let switcherIdx = 0;
+
+  function openSwitcher(mode) {
+    switcherMode = mode;
+    switcherInput.placeholder = mode === 'connect'
+      ? 'Connect current note to...'
+      : 'Jump to note, date, or create new...';
+    switcherInput.value = '';
+    switcherBackdrop.classList.add('open');
+    renderSwitcherResults();
+    setTimeout(() => switcherInput.focus(), 20);
+  }
+
+  function closeSwitcher() {
+    switcherBackdrop.classList.remove('open');
+  }
+
+  function renderSwitcherResults() {
+    const q = switcherInput.value.trim().toLowerCase();
+    switcherResults.innerHTML = '';
+    switcherOpts = [];
+    switcherIdx = 0;
+
+    const currentId = state.activeNoteId;
+
+    Object.values(state.notes)
+      .filter(n => n.type === 'topic' && n.id !== currentId)
+      .filter(n => !q || (n.title || '').toLowerCase().includes(q) || n.items.some(i => i.text.toLowerCase().includes(q)))
+      .forEach(n => {
+        switcherOpts.push({
+          title: '↗ ' + (n.title || 'Untitled'),
+          sub: 'Connected Note',
+          action: () => handleSwitcherPick(n.id)
+        });
+      });
+
+    Object.values(state.notes)
+      .filter(n => n.type === 'daily' && n.id !== currentId && (n.items.length > 0 || n.subtitle))
+      .sort((a, b) => b.dateStr.localeCompare(a.dateStr))
+      .filter(n => !q || formatFriendlyDate(n.dateStr).toLowerCase().includes(q) || n.dateStr.includes(q) || n.items.some(i => i.text.toLowerCase().includes(q)))
+      .slice(0, 12)
+      .forEach(n => {
+        switcherOpts.push({
+          title: '📅 ' + formatFriendlyDate(n.dateStr),
+          sub: n.dateStr,
+          action: () => handleSwitcherPick(n.id)
+        });
+      });
+
+    const exactTopic = Object.values(state.notes).some(
+      n => n.type === 'topic' && (n.title || '').trim().toLowerCase() === q
+    );
+    if (q && !exactTopic) {
+      const rawTitle = switcherInput.value.trim();
+      switcherOpts.unshift({
+        title: `+ Create "${rawTitle}"`,
+        sub: switcherMode === 'connect' ? 'Create & connect' : 'New Connected Note',
+        action: () => {
+          const created = findOrCreateTopicByTitle(rawTitle);
+          handleSwitcherPick(created.id);
+        }
+      });
+    }
+
+    switcherOpts.forEach((opt, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'switcher-row' + (i === switcherIdx ? ' selected' : '');
+      btn.innerHTML = `<span>${esc(opt.title)}</span><span class="switcher-sub">${esc(opt.sub)}</span>`;
+      btn.addEventListener('click', opt.action);
+      switcherResults.appendChild(btn);
+    });
+  }
+
+  function handleSwitcherPick(targetId) {
+    closeSwitcher();
+    if (switcherMode === 'connect') {
+      const current = ensureNote(state.activeNoteId);
+      if (!current.links.includes(targetId)) {
+        current.links.push(targetId);
+        haptic();
+        scheduleSave();
+        renderNoteConnectionsBar(current);
+      }
+    } else {
+      navigateTo(targetId, true);
+    }
+  }
+
+  document.getElementById('searchBtn').addEventListener('click', () => openSwitcher('navigate'));
+  switcherBackdrop.addEventListener('click', (e) => {
+    if (e.target === switcherBackdrop) closeSwitcher();
+  });
+  switcherInput.addEventListener('input', renderSwitcherResults);
+  switcherInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeSwitcher();
+    } else if (e.key === 'Enter' && switcherOpts[switcherIdx]) {
+      e.preventDefault();
+      switcherOpts[switcherIdx].action();
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      openSwitcher('navigate');
+    }
+  });
+
+  window.__handleAndroidBack = function () {
+    if (acState.open) {
+      closeAutocomplete();
+      return true;
+    }
+    if (switcherBackdrop.classList.contains('open')) {
+      closeSwitcher();
+      return true;
+    }
+    if (drawer.classList.contains('open')) {
+      closeDrawer();
+      return true;
+    }
+    if (navStack.length > 0) {
+      state.activeNoteId = navStack.pop();
+      scheduleSave();
+      renderAll();
+      return true;
+    }
+    return false;
+  };
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
