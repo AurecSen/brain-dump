@@ -307,25 +307,39 @@
   }
 
   .item-row.dragging {
+    opacity: 0.45;
+  }
+  .drop-before { box-shadow: inset 0 3px var(--accent); }
+  .drop-after { box-shadow: inset 0 -3px var(--accent); }
+  .drag-preview {
+    position: fixed;
+    pointer-events: none;
+    z-index: 30;
     background: var(--surface);
-    opacity: 0.94;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
-    z-index: 6;
+    color: var(--text);
+    padding: 9px 14px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-sizing: border-box;
   }
 
   .drag-handle {
-    width: 22px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
+    border: none;
+    background: transparent;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--faint);
+    color: var(--muted);
     cursor: grab;
     touch-action: none;
     flex-shrink: 0;
-    font-size: 14px;
+    font-size: 20px;
     letter-spacing: -2px;
-    opacity: 0.6;
   }
 
   .checkbox-btn {
@@ -1458,14 +1472,17 @@
     row.dataset.id = item.id;
 
     if (!item.checked) {
-      const handle = document.createElement('div');
+      const handle = document.createElement('button');
+      handle.type = 'button';
+      handle.title = 'Drag to reorder or tap to choose a position';
+      handle.setAttribute('aria-label', 'Move task: ' + (item.text || 'Untitled'));
       handle.className = 'drag-handle';
       handle.textContent = '⋮⋮';
       setupPointerDrag(handle, row, note);
       row.appendChild(handle);
     } else {
       const spacer = document.createElement('div');
-      spacer.style.width = '22px';
+      spacer.style.width = '44px';
       spacer.style.flexShrink = '0';
       row.appendChild(spacer);
     }
@@ -1638,44 +1655,105 @@
   }
 
   function setupPointerDrag(handle, row, note) {
+    function placeBefore(next) {
+      if (!row.isConnected || next === row || row.nextElementSibling === next) return;
+      uncheckedList.insertBefore(row, next);
+      const items = new Map(note.items.map(i => [i.id, i]));
+      const ordered = Array.from(uncheckedList.children, el => items.get(el.dataset.id));
+      note.items = ordered.concat(note.items.filter(i => i.checked || i.rolledTo));
+      saveNow();
+    }
+
+    let suppressClick = false;
+    handle.addEventListener('click', e => {
+      if (suppressClick && e.detail !== 0) return;
+      const others = Array.from(uncheckedList.children).filter(el => el !== row);
+      if (!others.length) return;
+      const count = others.length + 1;
+      const input = prompt('Move task to position (1–' + count + ')',
+        String(Array.from(uncheckedList.children).indexOf(row) + 1));
+      if (input === null) return;
+      const position = Number(input);
+      if (!Number.isInteger(position) || position < 1 || position > count) {
+        showToast('Enter a position from 1 to ' + count);
+        return;
+      }
+      placeBefore(others[position - 1] || null);
+      handle.focus({preventScroll: true});
+      row.scrollIntoView({block: 'center'});
+    });
+
     handle.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
+      if (!e.isPrimary || e.button !== 0) return;
+      suppressClick = false;
       handle.setPointerCapture(e.pointerId);
-      row.classList.add('dragging');
-      haptic();
+      const others = Array.from(uncheckedList.children).filter(el => el !== row);
+      const bar = document.querySelector('.topbar');
+      let y = e.clientY, frame = 0, lastTime = 0;
+      let preview, marked, next;
 
-      const onMove = (ev) => {
-        const siblings = Array.from(uncheckedList.querySelectorAll('.item-row'));
-        for (const sib of siblings) {
-          if (sib === row) continue;
-          const rect = sib.getBoundingClientRect();
-          const mid = rect.top + rect.height / 2;
-          if (ev.clientY < mid && row.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_PRECEDING) {
-            uncheckedList.insertBefore(row, sib);
-            break;
-          } else if (ev.clientY > mid && row.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING) {
-            uncheckedList.insertBefore(row, sib.nextSibling);
-            break;
-          }
-        }
+      function locate() {
+        next = others.find(el => {
+          const rect = el.getBoundingClientRect();
+          return y < rect.top + rect.height / 2;
+        }) || null;
+        if (marked) marked.classList.remove('drop-before', 'drop-after');
+        marked = next || others[others.length - 1];
+        marked.classList.add(next ? 'drop-before' : 'drop-after');
+      }
+      function update(time) {
+        if (!row.isConnected) { finish(false); return; }
+        const top = bar.getBoundingClientRect().bottom;
+        const edge = Math.min(80, (innerHeight - top) / 3);
+        const clamp = n => Math.max(0, Math.min(1, n));
+        const speed = clamp((y - innerHeight + edge) / edge) - clamp((top + edge - y) / edge);
+        window.scrollBy(0, Math.round(speed * Math.min(time - lastTime, 32)));
+        lastTime = time;
+        locate();
+        preview.style.top = Math.max(top, Math.min(innerHeight - preview.offsetHeight, y - preview.offsetHeight - 8)) + 'px';
+        frame = requestAnimationFrame(update);
+      }
+      const onMove = ev => {
+        if (ev.pointerId !== e.pointerId || !others.length) return;
+        y = ev.clientY;
+        if (preview || Math.abs(y - e.clientY) < 5) return;
+        suppressClick = true;
+        haptic();
+        row.classList.add('dragging');
+        preview = document.createElement('div');
+        preview.className = 'drag-preview';
+        preview.textContent = row.querySelector('textarea').value || 'Untitled task';
+        const rect = row.getBoundingClientRect();
+        preview.style.left = rect.left + 'px';
+        preview.style.width = rect.width + 'px';
+        document.body.appendChild(preview);
+        update(performance.now());
       };
-
-      const onUp = () => {
-        row.classList.remove('dragging');
+      function finish(commit) {
+        cancelAnimationFrame(frame);
         handle.removeEventListener('pointermove', onMove);
-        handle.removeEventListener('pointerup', onUp);
-        handle.removeEventListener('pointercancel', onUp);
-
-        const orderedIds = Array.from(uncheckedList.querySelectorAll('.item-row')).map(el => el.dataset.id);
-        const activeMap = new Map(note.items.filter(i => !i.checked && !i.rolledTo).map(i => [i.id, i]));
-        const rest = note.items.filter(i => i.checked || i.rolledTo);
-        note.items = orderedIds.map(id => activeMap.get(id)).filter(Boolean).concat(rest);
-        scheduleSave();
+        handle.removeEventListener('pointerup', end);
+        handle.removeEventListener('pointercancel', end);
+        handle.removeEventListener('lostpointercapture', end);
+        window.removeEventListener('blur', cancel);
+        if (preview) {
+          if (commit && row.isConnected) { locate(); placeBefore(next); }
+          preview.remove();
+          marked.classList.remove('drop-before', 'drop-after');
+          row.classList.remove('dragging');
+        }
+      }
+      const cancel = () => finish(false);
+      const end = ev => {
+        if (ev.pointerId !== e.pointerId) return;
+        y = ev.clientY;
+        finish(ev.type === 'pointerup');
       };
-
       handle.addEventListener('pointermove', onMove);
-      handle.addEventListener('pointerup', onUp);
-      handle.addEventListener('pointercancel', onUp);
+      handle.addEventListener('pointerup', end);
+      handle.addEventListener('pointercancel', end);
+      handle.addEventListener('lostpointercapture', end);
+      window.addEventListener('blur', cancel);
     });
   }
 
