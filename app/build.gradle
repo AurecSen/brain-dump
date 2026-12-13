@@ -10,16 +10,16 @@ android {
         applicationId "com.braindump.keep"
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.1.0"
     }
 
     signingConfigs {
         release {
             storeFile file("release.keystore")
-            storePassword "braindump123"
+            storePassword System.getenv("BRAIN_DUMP_STORE_PASSWORD")
             keyAlias "braindump"
-            keyPassword "braindump123"
+            keyPassword System.getenv("BRAIN_DUMP_STORE_PASSWORD")
         }
     }
 

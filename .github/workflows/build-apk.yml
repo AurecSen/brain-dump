@@ -31,24 +31,26 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Copy Web App Assets & Generate Release Keystore
+      - name: Copy web assets and restore release keystore
+        env:
+          SIGNING_KEY: ${{ secrets.BRAIN_DUMP_KEYSTORE }}
         run: |
+          umask 077
+          test -n "$SIGNING_KEY"
           mkdir -p app/src/main/assets
           cp index.html app/src/main/assets/index.html
-          rm -f app/release.keystore
-          keytool -genkeypair -v \
-            -keystore app/release.keystore \
-            -alias braindump \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass braindump123 -keypass braindump123 \
-            -dname "CN=BrainDump, OU=App, O=Personal, L=Local, S=Local, C=US"
+          printf '%s' "$SIGNING_KEY" | base64 --decode > app/release.keystore
 
       - name: Compile Signed Release APK
+        env:
+          BRAIN_DUMP_STORE_PASSWORD: ${{ secrets.BRAIN_DUMP_STORE_PASSWORD }}
         run: |
           curl -fsSL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o gradle.zip
           unzip -q gradle.zip
           ./gradle-8.7/bin/gradle assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk BrainDump.apk
+          SIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          "$SIGNER" verify --print-certs BrainDump.apk | grep -F 'certificate SHA-256 digest: 105c241ba70408fbe130757a9567aa967e2222506e89879a5a1eab3d56c9df41'
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -59,8 +61,8 @@ jobs:
       - name: Publish Direct Download Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: "Brain Dump APK (v1.0.${{ github.run_number }})"
-          body: "Tap **BrainDump.apk** below on your Android phone to download and install."
+          tag_name: v1.1.${{ github.run_number }}
+          name: "Brain Dump 1.1 · build ${{ github.run_number }}"
+          body: "Drag a task anywhere in your list, hold near the edge to scroll, or tap its handle to choose a position. This main-app release begins persistent signing. Android cannot install it over the original GitHub v1.0.2 APK. Keep the old app installed until you have shared every note you need and verified your copies. Share exports individual checklists as text. Uninstalling clears local data."
           files: BrainDump.apk
           make_latest: "true"
