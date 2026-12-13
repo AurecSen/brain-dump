@@ -306,9 +306,13 @@
     border-radius: 8px;
   }
 
-  .item-row.dragging {
+  [data-id].dragging {
     opacity: 0.45;
   }
+  .subtasks { margin-inline-start: 20px; border-inline-start: 2px solid var(--border); }
+  .subtask-add { align-self: flex-start; background: transparent; color: var(--link-text); border: 0; padding: 6px; cursor: pointer; }
+  .subtask-add:not(:focus) { display: none; }
+  .item-row:focus-within .subtask-add { display: block; }
   .drop-before { box-shadow: inset 0 3px var(--accent); }
   .drop-after { box-shadow: inset 0 -3px var(--accent); }
   .drag-preview {
@@ -1189,7 +1193,7 @@
     for (const k of pastKeys) {
       const n = state.notes[k];
       (n.items || []).forEach(item => {
-        if (!item.checked && !item.rolledTo && item.text.trim() !== '') {
+        if (!item.checked && !item.rolledTo && (item.text.trim() || item.children?.length)) {
           found.push({ sourceNote: n, item });
         }
       });
@@ -1211,6 +1215,8 @@
       return {
         id: newId,
         text: item.text,
+        children: (item.children || []).filter(child => !child.checked)
+          .map(child => ({ ...child, id: uid() })),
         checked: false,
         rolledFrom: item.rolledFrom || sourceNote.dateStr
       };
@@ -1466,10 +1472,13 @@
     chipsEl.classList.toggle('has-chips', chipsEl.children.length > 0);
   }
 
-  function createRowEl(note, item) {
+  function createRowEl(note, item, parent = null) {
+    const siblings = parent ? parent.children : note.items;
+    const group = document.createElement('div');
+    group.dataset.id = item.id;
     const row = document.createElement('div');
     row.className = 'item-row' + (item.checked ? ' checked' : '');
-    row.dataset.id = item.id;
+    group.appendChild(row);
 
     if (!item.checked) {
       const handle = document.createElement('button');
@@ -1478,7 +1487,7 @@
       handle.setAttribute('aria-label', 'Move task: ' + (item.text || 'Untitled'));
       handle.className = 'drag-handle';
       handle.textContent = '⋮⋮';
-      setupPointerDrag(handle, row, note);
+      setupPointerDrag(handle, group, siblings);
       row.appendChild(handle);
     } else {
       const spacer = document.createElement('div');
@@ -1492,7 +1501,7 @@
     checkBtn.type = 'button';
     checkBtn.innerHTML = '<span class="checkbox-box"><svg viewBox="0 0 24 24"><polyline points="4 12 10 18 20 6"></polyline></svg></span>';
     checkBtn.addEventListener('click', () => {
-      item.checked = !item.checked;
+      toggleTask(item, parent);
       haptic();
       scheduleSave();
       renderLists();
@@ -1527,11 +1536,11 @@
         ta.value = lines[0];
         autoResize(ta);
 
-        let idx = note.items.findIndex(x => x.id === item.id);
+        let idx = siblings.indexOf(item);
         let lastCreatedId = item.id;
         for (let i = 1; i < lines.length; i++) {
           const newItem = { id: uid(), text: lines[i], checked: item.checked };
-          note.items.splice(idx + i, 0, newItem);
+          siblings.splice(idx + i, 0, newItem);
           lastCreatedId = newItem.id;
         }
         scheduleSave();
@@ -1578,17 +1587,19 @@
         const before = ta.value.slice(0, pos);
         const after = ta.value.slice(pos);
         item.text = before;
-        const idx = note.items.findIndex(x => x.id === item.id);
+        const idx = siblings.indexOf(item);
         const newItem = { id: uid(), text: after, checked: false };
-        note.items.splice(idx + 1, 0, newItem);
+        if (parent) parent.checked = false;
+        siblings.splice(idx + 1, 0, newItem);
         scheduleSave();
         renderLists(newItem.id, 0);
       } else if ((e.key === 'Backspace' || e.keyCode === 8) && ta.selectionStart === 0 && ta.selectionEnd === 0) {
-        const activeItems = note.items.filter(x => !x.checked && !x.rolledTo);
+        if (item.children?.length) return;
+        const activeItems = siblings.filter(x => !x.checked && !x.rolledTo);
         const uIdx = activeItems.findIndex(x => x.id === item.id);
         if (item.text === '') {
           e.preventDefault();
-          note.items = note.items.filter(x => x.id !== item.id);
+          siblings.splice(siblings.indexOf(item), 1);
           scheduleSave();
           if (uIdx > 0) {
             const prev = activeItems[uIdx - 1];
@@ -1601,7 +1612,7 @@
           const prev = activeItems[uIdx - 1];
           const cursorTarget = prev.text.length;
           prev.text += item.text;
-          note.items = note.items.filter(x => x.id !== item.id);
+          siblings.splice(siblings.indexOf(item), 1);
           scheduleSave();
           renderLists(prev.id, cursorTarget);
         }
@@ -1610,6 +1621,20 @@
 
     body.appendChild(ta);
     body.appendChild(chipsEl);
+    if (!parent && !item.checked) {
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'subtask-add';
+      add.textContent = '+ Subtask';
+      add.addEventListener('pointerdown', e => e.preventDefault());
+      add.addEventListener('click', () => {
+        const child = { id: uid(), text: '', checked: false };
+        (item.children ||= []).push(child);
+        scheduleSave();
+        renderLists(child.id, 0);
+      });
+      body.appendChild(add);
+    }
 
     const actions = document.createElement('div');
     actions.className = 'row-actions';
@@ -1639,7 +1664,8 @@
     delBtn.textContent = '×';
     delBtn.addEventListener('pointerdown', (e) => e.preventDefault());
     delBtn.addEventListener('click', () => {
-      note.items = note.items.filter(x => x.id !== item.id);
+      if (item.children?.length && !confirm('Delete this task and its subtasks?')) return;
+      siblings.splice(siblings.indexOf(item), 1);
       scheduleSave();
       renderLists();
       renderBacklinks();
@@ -1651,27 +1677,44 @@
     row.appendChild(checkBtn);
     row.appendChild(body);
     row.appendChild(actions);
-    return row;
+    if (item.children?.length) {
+      const list = document.createElement('div');
+      list.className = 'subtasks';
+      item.children.forEach(child => list.appendChild(createRowEl(note, child, item)));
+      group.appendChild(list);
+    }
+    return group;
   }
 
-  function setupPointerDrag(handle, row, note) {
+  function toggleTask(item, parent) {
+    item.checked = !item.checked;
+    if (item.checked) (item.children || []).forEach(child => { child.checked = true; });
+    else if (parent) parent.checked = false;
+  }
+
+  function setupPointerDrag(handle, row, siblings) {
     function placeBefore(next) {
       if (!row.isConnected || next === row || row.nextElementSibling === next) return;
-      uncheckedList.insertBefore(row, next);
-      const items = new Map(note.items.map(i => [i.id, i]));
-      const ordered = Array.from(uncheckedList.children, el => items.get(el.dataset.id));
-      note.items = ordered.concat(note.items.filter(i => i.checked || i.rolledTo));
+      const list = row.parentElement;
+      list.insertBefore(row, next);
+      const items = new Map(siblings.map(i => [i.id, i]));
+      const ordered = Array.from(list.children, el => items.get(el.dataset.id));
+      const visibleIds = new Set(ordered.map(i => i.id));
+      let index = 0;
+      siblings.forEach((item, slot) => {
+        if (visibleIds.has(item.id)) siblings[slot] = ordered[index++];
+      });
       saveNow();
     }
 
     let suppressClick = false;
     handle.addEventListener('click', e => {
       if (suppressClick && e.detail !== 0) return;
-      const others = Array.from(uncheckedList.children).filter(el => el !== row);
+      const others = Array.from(row.parentElement.children).filter(el => el !== row);
       if (!others.length) return;
       const count = others.length + 1;
       const input = prompt('Move task to position (1–' + count + ')',
-        String(Array.from(uncheckedList.children).indexOf(row) + 1));
+        String(Array.from(row.parentElement.children).indexOf(row) + 1));
       if (input === null) return;
       const position = Number(input);
       if (!Number.isInteger(position) || position < 1 || position > count) {
@@ -1687,7 +1730,7 @@
       if (!e.isPrimary || e.button !== 0) return;
       suppressClick = false;
       handle.setPointerCapture(e.pointerId);
-      const others = Array.from(uncheckedList.children).filter(el => el !== row);
+      const others = Array.from(row.parentElement.children).filter(el => el !== row);
       const bar = document.querySelector('.topbar');
       let y = e.clientY, frame = 0, lastTime = 0;
       let preview, marked, next;
@@ -1815,8 +1858,8 @@
       const linkedInHeader = (other.links || []).includes(current.id) ||
         extractReferences(other.subtitle).some(r => matchKeys.has(r.type + ':' + r.label.toLowerCase()));
 
-      const matchingItems = (other.items || []).filter(item => {
-        if (item.rolledTo) return false;
+      const matchingItems = (other.items || []).filter(item => !item.rolledTo)
+        .flatMap(item => [item, ...(item.children || [])]).filter(item => {
         return extractReferences(item.text).some(r => matchKeys.has(r.type + ':' + r.label.toLowerCase()));
       });
 
@@ -1870,7 +1913,7 @@
         cb.style.height = '22px';
         cb.innerHTML = '<span class="checkbox-box"><svg viewBox="0 0 24 24"><polyline points="4 12 10 18 20 6"></polyline></svg></span>';
         cb.addEventListener('click', () => {
-          item.checked = !item.checked;
+          toggleTask(item, other.items.find(root => root.children?.includes(item)));
           haptic();
           scheduleSave();
           renderBacklinks();
@@ -1972,7 +2015,7 @@
     renderRolloverBanner(note);
 
     if (focusId) {
-      const targetTa = document.querySelector(`.item-row[data-id="${focusId}"] textarea`);
+      const targetTa = document.querySelector(`[data-id="${focusId}"] > .item-row textarea`);
       if (targetTa) {
         targetTa.focus();
         const pos = typeof cursorOffset === 'number' ? cursorOffset : targetTa.value.length;
@@ -2020,7 +2063,7 @@
   function appendAndFocusNewItem() {
     const note = ensureNote(state.activeNoteId);
     const active = note.items.filter(i => !i.checked && !i.rolledTo);
-    if (active.length > 0 && active[active.length - 1].text === '') {
+    if (active.length > 0 && active[active.length - 1].text === '' && !active[active.length - 1].children?.length) {
       renderLists(active[active.length - 1].id, 0);
       return;
     }
@@ -2145,8 +2188,13 @@
     const lines = [header];
     if (note.subtitle) lines.push(note.subtitle);
     lines.push('');
-    note.items.filter(i => !i.checked && !i.rolledTo && i.text.trim()).forEach(i => lines.push('- [ ] ' + i.text));
-    note.items.filter(i => i.checked && !i.rolledTo && i.text.trim()).forEach(i => lines.push('- [x] ' + i.text));
+    for (const checked of [false, true]) {
+      note.items.filter(i => !!i.checked === checked && !i.rolledTo && (i.text.trim() || i.children?.length)).forEach(item => {
+        lines.push((checked ? '- [x] ' : '- [ ] ') + item.text);
+        (item.children || []).filter(child => child.text.trim()).forEach(child =>
+          lines.push((child.checked ? '  - [x] ' : '  - [ ] ') + child.text));
+      });
+    }
     const text = lines.join('\n');
 
     if (hasNative && window.NativeBridge.shareText) {
@@ -2264,6 +2312,9 @@
   }
 
   function renderSwitcherResults() {
+    const hasTaskText = (note, query) => note.items.some(item =>
+      item.text.toLowerCase().includes(query)
+      || item.children?.some(child => child.text.toLowerCase().includes(query)));
     const q = switcherInput.value.trim().toLowerCase();
     switcherResults.innerHTML = '';
     switcherOpts = [];
@@ -2273,7 +2324,7 @@
 
     Object.values(state.notes)
       .filter(n => n.type === 'topic' && n.id !== currentId)
-      .filter(n => !q || (n.title || '').toLowerCase().includes(q) || n.items.some(i => i.text.toLowerCase().includes(q)))
+      .filter(n => !q || (n.title || '').toLowerCase().includes(q) || hasTaskText(n, q))
       .forEach(n => {
         switcherOpts.push({
           title: '↗ ' + (n.title || 'Untitled'),
@@ -2285,7 +2336,7 @@
     Object.values(state.notes)
       .filter(n => n.type === 'daily' && n.id !== currentId && (n.items.length > 0 || n.subtitle))
       .sort((a, b) => b.dateStr.localeCompare(a.dateStr))
-      .filter(n => !q || formatFriendlyDate(n.dateStr).toLowerCase().includes(q) || n.dateStr.includes(q) || n.items.some(i => i.text.toLowerCase().includes(q)))
+      .filter(n => !q || formatFriendlyDate(n.dateStr).toLowerCase().includes(q) || n.dateStr.includes(q) || hasTaskText(n, q))
       .slice(0, 12)
       .forEach(n => {
         switcherOpts.push({
